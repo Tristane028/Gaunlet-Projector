@@ -1,0 +1,1770 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Gauntlet Projector</title>
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Exo+2:wght@200;300;400;600&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap"
+        />
+        <script>
+            /* three looks, same layout: Wireframe (the default, grayscale like the Dec 2 scout pick), Observatory and Mission.
+   ?look=observatory or ?look=mission in the address picks one, otherwise the last one picked on this browser */
+            (function () {
+                var want = new URLSearchParams(location.search).get("look");
+                try {
+                    want = want || localStorage.getItem("gp-look");
+                } catch (e) {}
+                if (want !== "observatory" && want !== "mission") want = "wireframe";
+                document.documentElement.setAttribute("data-look", want);
+            })();
+        </script>
+        <style>
+            /* ---------- tokens: type sizes, spacing and the color jobs. every rule below uses these ---------- */
+            :root {
+                --fs-label: 11px; /* small caps labels and units */
+                --fs-body: 13px; /* sentences and lists */
+                --fs-value: 16px; /* a reading like 300 g */
+                --fs-title: 24px; /* the big numbers */
+                --ls-label: 0.12em; /* wide, for UPPERCASE labels */
+                --ls-text: 0.04em; /* everything else */
+                --mono: "JetBrains Mono", ui-monospace, monospace;
+                --cut: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+                --cut-sm: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+
+                /* Wireframe look: near-black, grayscale, emphasis from brightness and line weight only.
+       white means "picked or on", amber is the one warning color so it is the only thing that pops */
+                --bg: #0a0a0a;
+                --grid: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 22px 22px;
+                --card: #111111;
+                --frame: #2c2c2c;
+                --divider: #232323;
+                --label: #8a8a8a;
+                --text: #cfcfcf;
+                --bright: #f4f4f4;
+                --live: #ffffff;
+                --live-bg: rgba(255, 255, 255, 0.08);
+                --warn: #f2b84b;
+                --over: #ff6b6b;
+                --quiet: #bdbdbd;
+                --wire: #e8e8e8;
+                --pill: rgba(18, 18, 18, 0.92);
+                --pill-line: #555555;
+            }
+            /* Observatory: navy, cyan for "live or picked", gold for "needs attention", same as Kestrel */
+            html[data-look="observatory"] {
+                --bg: #060a22;
+                --grid: linear-gradient(rgba(140, 205, 255, 0.07) 1px, transparent 1px) 0 0 / 24px 24px,
+                    linear-gradient(90deg, rgba(140, 205, 255, 0.07) 1px, transparent 1px) 0 0 / 24px 24px;
+                --card: #0b1030;
+                --frame: rgba(140, 205, 255, 0.28);
+                --divider: rgba(170, 185, 255, 0.14);
+                --label: #8f97cc;
+                --text: #cfe6ff;
+                --bright: #f0f2ff;
+                --live: #7fdcff;
+                --live-bg: rgba(127, 220, 255, 0.14);
+                --warn: #ffe6a3;
+                --over: #ff94c8;
+                --quiet: #b3bbdf;
+                --wire: #e4f3ff;
+                --pill: rgba(11, 16, 48, 0.92);
+                --pill-line: rgba(140, 205, 255, 0.45);
+            }
+            /* Mission control: charcoal operations console, green "on", amber "needs you", no decoration */
+            html[data-look="mission"] {
+                --bg: #0b0e13;
+                --grid: none;
+                --card: #11151c;
+                --frame: #232b37;
+                --divider: #1f2631;
+                --label: #8b94a5;
+                --text: #c3cad6;
+                --bright: #eef1f6;
+                --live: #4fd08a;
+                --live-bg: rgba(79, 208, 138, 0.12);
+                --warn: #f2b84b;
+                --over: #ff6b6b;
+                --quiet: #c3cad6;
+                --wire: #c3cad6;
+                --pill: #11151c;
+                --pill-line: #2e3846;
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+            html,
+            body {
+                height: 100%;
+            }
+            body {
+                margin: 0;
+                padding: 0 24px;
+                height: 100vh;
+                overflow: hidden;
+                display: grid;
+                grid-template-rows: auto minmax(0, 1fr);
+                grid-template-columns: minmax(0, 1fr);
+                gap: 12px;
+                font: 500 var(--fs-body) / 1.45 var(--mono);
+                letter-spacing: var(--ls-text);
+                color: var(--text);
+                background: var(--grid), var(--bg);
+            }
+            [hidden] {
+                display: none !important;
+            }
+            .mono {
+                font: 600 var(--fs-label) var(--mono);
+                letter-spacing: var(--ls-label);
+                text-transform: uppercase;
+            }
+
+            /* ---------- header ---------- */
+            header {
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                padding: 14px 0 12px;
+                border-bottom: 1px solid var(--divider);
+            }
+            header p {
+                margin: 0;
+                color: var(--label);
+                white-space: nowrap;
+            }
+            h1 {
+                margin: 0;
+                font: 800 22px var(--mono);
+                letter-spacing: 0.24em;
+                text-transform: uppercase;
+                color: var(--bright);
+                white-space: nowrap;
+            }
+            .ruler {
+                flex: 1;
+                height: 7px;
+                opacity: 0.45;
+                background:
+                    linear-gradient(var(--label), var(--label)) 0 100% / 100% 1px no-repeat,
+                    repeating-linear-gradient(90deg, var(--label) 0 1px, transparent 1px 8px);
+            }
+            .mstat {
+                display: none;
+            }
+
+            /* ---------- buttons, switches and pickers ---------- */
+            .btn {
+                min-height: 30px;
+                padding: 0 10px;
+                border: 0;
+                background: var(--card);
+                box-shadow: inset 0 0 0 1px var(--frame);
+                color: var(--text);
+                font: 600 var(--fs-label) var(--mono);
+                letter-spacing: var(--ls-label);
+                text-transform: uppercase;
+                cursor: pointer;
+            }
+            .btn:hover,
+            .btn:focus-visible {
+                box-shadow: inset 0 0 0 1px var(--live);
+                outline: none;
+            }
+            .btn[aria-pressed="true"] {
+                background: var(--live-bg);
+                box-shadow: inset 0 0 0 1px var(--live);
+                color: var(--live);
+            }
+            .btn[aria-pressed="false"] {
+                color: var(--label);
+            }
+            /* a switch keeps its label, and the small word after it says the state */
+            .btn small {
+                margin-left: 6px;
+                font: 600 var(--fs-label) var(--mono);
+                letter-spacing: var(--ls-text);
+                text-transform: none;
+                opacity: 0.85;
+            }
+            .btn.icon {
+                min-width: 26px;
+                min-height: 24px;
+                padding: 0;
+                font-size: 12px;
+            }
+            .seg {
+                display: flex;
+                box-shadow: inset 0 0 0 1px var(--frame);
+            }
+            .seg button {
+                flex: 1;
+                min-height: 30px;
+                padding: 0 10px;
+                border: 0;
+                background: none;
+                color: var(--label);
+                font: 600 var(--fs-label) var(--mono);
+                letter-spacing: var(--ls-label);
+                text-transform: uppercase;
+                cursor: pointer;
+            }
+            .seg button[aria-pressed="true"] {
+                background: var(--live-bg);
+                box-shadow: inset 0 0 0 1px var(--live);
+                color: var(--live);
+            }
+            .seg button:focus-visible {
+                outline: 1px solid var(--live);
+                outline-offset: -3px;
+            }
+
+            /* ---------- two columns: a wide stage for the arm, a narrow stack on the right ---------- */
+            main {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 280px;
+                gap: 24px;
+                min-height: 0;
+            }
+            main > .col:last-child {
+                padding-bottom: 16px;
+            }
+            /* specs as one strip above the arm: title and design switch on the left, four readings across.
+   the zoom moves these children out of main, so there they fall back to the normal stacked layout */
+            main #specPanel {
+                display: grid;
+                grid-template-columns: 230px minmax(0, 1fr);
+                gap: 0 24px;
+                align-items: center;
+                padding: 10px 14px;
+            }
+            main #specPanel h2 {
+                margin-bottom: 8px;
+            }
+            main #specPanel #reads {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 0 20px;
+                align-items: end; /* labels can wrap to two lines, so line the numbers up instead */
+            }
+            main #specPanel .read {
+                padding: 0;
+                border-top: 0;
+            }
+            .col {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                min-height: 0;
+            }
+
+            /* panels: in Observatory a dim cut-corner frame with faint scanlines, drawn on layers behind the content
+   so the cut never clips text or focus rings. Wireframe and Mission change these layers below */
+            .panel {
+                position: relative;
+                isolation: isolate;
+                padding: 12px 14px;
+            }
+            .panel::before,
+            .panel::after {
+                content: "";
+                position: absolute;
+                z-index: -1;
+                clip-path: var(--cut);
+                pointer-events: none;
+            }
+            .panel::before {
+                inset: 0;
+                background: var(--frame);
+            }
+            .panel::after {
+                inset: 1px;
+                background: repeating-linear-gradient(0deg, rgba(127, 220, 255, 0.025) 0 1px, transparent 1px 3px),
+                    var(--card);
+            }
+            /* panel title: small, wide and quiet, the key reading at the right end in bright text */
+            h2 {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                margin: 0 0 8px;
+                font: 600 var(--fs-label) var(--mono);
+                letter-spacing: 0.1em;
+                text-transform: uppercase;
+                color: var(--label);
+                white-space: nowrap;
+            }
+            h2 .num {
+                color: var(--bright);
+                font: 700 var(--fs-body) var(--mono);
+                letter-spacing: var(--ls-text);
+                text-transform: none;
+            }
+
+            /* readings: label, heavy number, then a thin bar on a fixed scale */
+            .read {
+                padding: 8px 0 9px;
+                border-top: 1px solid var(--divider);
+            }
+            .read .mono {
+                display: flex;
+                justify-content: space-between;
+                color: var(--label);
+            }
+            .read .mono span:last-child {
+                letter-spacing: var(--ls-text);
+            }
+            .read b {
+                display: block;
+                margin-top: 2px;
+                font: 700 var(--fs-title) var(--mono);
+                letter-spacing: 0.02em;
+                color: var(--bright);
+            }
+            .read b small {
+                margin-left: 6px;
+                font: 500 var(--fs-body) var(--mono);
+                color: var(--label);
+            }
+            .meter {
+                height: 3px;
+                margin-top: 6px;
+                background: var(--divider);
+            }
+            .meter i {
+                display: block;
+                height: 100%;
+                background: var(--quiet);
+            }
+            .read.warn b,
+            .read.warn .mono span:last-child {
+                color: var(--warn);
+            }
+            .read.warn .meter i {
+                background: var(--warn);
+            }
+            .note {
+                margin: 4px 0 0;
+                color: var(--label);
+                font-size: 12px;
+            }
+            .kv {
+                display: grid;
+                grid-template-columns: auto 1fr;
+                gap: 0 12px;
+                margin: 0;
+            }
+            .kv dt,
+            .kv dd {
+                padding: 5px 0;
+                border-bottom: 1px dashed var(--divider);
+            }
+            .kv dt {
+                color: var(--text);
+            }
+            .kv dd {
+                margin: 0;
+                text-align: right;
+                font-weight: 700;
+                color: var(--bright);
+            }
+            .big {
+                margin: 2px 0 8px;
+                font: 700 var(--fs-title) var(--mono);
+                color: var(--bright);
+            }
+            .eq {
+                margin: 4px 0 0;
+                padding: 10px 0 0;
+                border-top: 1px solid var(--divider);
+                line-height: 1.8;
+            }
+            .eq b {
+                color: var(--bright);
+            }
+            .only-big {
+                display: none;
+            }
+
+            /* ---------- the exploded gauntlet ---------- */
+            .viewer {
+                position: relative;
+                flex: 1;
+                min-height: 0;
+            }
+            #fig {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                display: block;
+            }
+            #leads {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                pointer-events: none;
+            }
+            #leads polyline {
+                fill: none;
+                stroke: var(--label);
+                stroke-dasharray: 3 3;
+            }
+            #leads circle {
+                fill: var(--bright);
+            }
+            #leads .on polyline {
+                stroke: var(--live);
+            }
+            #leads .on circle {
+                fill: var(--live);
+            }
+            .pill {
+                position: absolute;
+                left: 0;
+                top: 0;
+                padding: 6px 16px;
+                border: 1px solid var(--pill-line);
+                border-radius: 999px;
+                background: var(--pill);
+                white-space: nowrap;
+                pointer-events: none;
+            }
+            .pill b {
+                display: block;
+                color: var(--bright);
+                font: 600 var(--fs-label) var(--mono);
+                letter-spacing: 0.1em;
+            }
+            .pill span {
+                color: var(--label);
+                font-size: 10.5px;
+            }
+            .pill span::before {
+                content: "● ";
+            }
+            .pill.on {
+                border-color: var(--live);
+            }
+            .pill.on b,
+            .pill.on span::before {
+                color: var(--live);
+            }
+            .tag {
+                position: absolute;
+                left: 50%;
+                bottom: 2px;
+                transform: translateX(-50%);
+                color: var(--label);
+                white-space: nowrap;
+            }
+            #spin {
+                position: absolute;
+                left: 0;
+                bottom: 0;
+            }
+            /* alert plate over the gauntlet, only shown while something needs attention */
+            .kplate {
+                position: absolute;
+                top: 0;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 3;
+                display: grid;
+                grid-template-columns: 18px auto;
+                border: 1px solid var(--warn);
+                background: var(--card);
+                pointer-events: none;
+            }
+            .kplate i {
+                background: repeating-linear-gradient(-45deg, var(--warn) 0 5px, transparent 5px 10px);
+            }
+            .kplate b {
+                padding: 5px 10px;
+                color: var(--warn);
+                font: 600 var(--fs-label) var(--mono);
+                letter-spacing: 0.06em;
+                white-space: nowrap;
+            }
+
+            /* ---------- projected preview: what the glove shows for the picked gesture ---------- */
+            #projPanel {
+                flex: 1 1 0;
+                min-height: 150px;
+                display: flex;
+                flex-direction: column;
+            }
+            .screen {
+                position: relative;
+                flex: 1;
+                min-height: 0;
+                display: grid;
+                place-items: center;
+                border: 1px dashed var(--frame);
+                overflow: hidden;
+            }
+            .surf {
+                display: grid;
+                place-items: center;
+                gap: 2px;
+                text-align: center;
+                border: 1px dashed var(--label);
+                color: var(--bright);
+            }
+            .surf.palm {
+                /* sized by the space left above the caption, so a short panel shrinks the palm instead of overlapping */
+                height: min(158px, calc(100% - 44px));
+                aspect-ratio: 1 / 1.05;
+                border-radius: 46% 46% 40% 40%;
+            }
+            .surf.wall {
+                width: 86%;
+                aspect-ratio: 16 / 9;
+            }
+            .surf.off {
+                width: min(60%, 130px);
+                aspect-ratio: 1;
+                border-radius: 50%;
+                border-color: var(--divider);
+                color: var(--label);
+            }
+            .surf .t {
+                font: 700 26px var(--mono);
+            }
+            .surf .s {
+                color: var(--label);
+                font-size: 11px;
+            }
+            .surf ul {
+                margin: 0;
+                padding: 0;
+                list-style: none;
+                font-size: 12px;
+                text-align: left;
+            }
+            .surf li {
+                padding: 2px 8px;
+            }
+            .surf li.sel {
+                color: var(--live);
+                box-shadow: inset 0 0 0 1px var(--live);
+            }
+            .screen .lbl {
+                position: absolute;
+                left: 8px;
+                bottom: 6px;
+                color: var(--label);
+            }
+
+            /* ---------- gesture cells along the bottom ---------- */
+            .cells {
+                display: grid;
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                gap: 12px;
+                padding-bottom: 16px;
+            }
+            .cell {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                min-width: 0;
+                padding: 10px 14px;
+                border: 1px solid var(--frame);
+                border-radius: 10px;
+                background: none;
+                color: var(--text);
+                font: inherit;
+                text-align: left;
+                cursor: pointer;
+            }
+            .cell:hover,
+            .cell:focus-visible {
+                border-color: var(--bright);
+                outline: none;
+            }
+            .cell[aria-pressed="true"] {
+                border-color: var(--live);
+                background: var(--live-bg);
+            }
+            .cell svg {
+                flex: none;
+                width: 32px;
+                height: 32px;
+                fill: none;
+                stroke: var(--text);
+                stroke-width: 1.4;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+            .cell[aria-pressed="true"] svg,
+            .cell[aria-pressed="true"] .id {
+                stroke: var(--live);
+                color: var(--live);
+            }
+            .cell > span {
+                min-width: 0;
+            }
+            .cell .id {
+                display: block;
+                color: var(--bright);
+                font-weight: 700;
+            }
+            .cell .nm {
+                display: block;
+                color: var(--label);
+                font-size: 11px;
+            }
+
+            /* ---------- zoom: a panel lifts out, grows into the middle, and its text prints in ---------- */
+            .zcell {
+                cursor: zoom-in;
+            }
+            .zbtn {
+                margin-left: auto;
+            }
+            #veil {
+                position: fixed;
+                inset: 0;
+                z-index: 20;
+                display: grid;
+                place-items: center;
+                background: rgba(0, 0, 0, 0.72);
+            }
+            #zoom {
+                position: relative;
+                width: min(980px, 86vw);
+                height: min(600px, 84vh);
+                display: flex;
+                flex-direction: column;
+                padding: 20px 22px;
+                border: 1px solid var(--frame);
+                border-radius: 14px;
+                background: var(--card);
+                box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+                cursor: default;
+            }
+            #zoom::before,
+            #zoom::after {
+                display: none;
+            }
+            #zClose {
+                position: absolute;
+                top: 12px;
+                right: 12px;
+                z-index: 2;
+            }
+            #zBody {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                overflow: auto;
+            }
+            #zBody .zbtn {
+                display: none;
+            }
+            #zBody h2 {
+                margin-right: 44px;
+                padding-bottom: 10px;
+                border-bottom: 1px solid var(--divider);
+            }
+            #zBody .only-big {
+                display: block;
+            }
+            #zBody dl.only-big {
+                display: grid;
+            }
+            #zBody .read b,
+            #zBody .big {
+                font-size: 30px;
+            }
+            #zBody p,
+            #zBody .kv {
+                font-size: 15px;
+            }
+            #zBody .surf.palm {
+                height: 250px;
+            }
+            #zBody .surf.wall {
+                width: 60%;
+            }
+            /* the enlarged specs put the four readings side by side, so the details fit under them */
+            #zBody #reads {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0 28px;
+            }
+            html[data-look="wireframe"] #zBody h2 {
+                padding-top: 0;
+                border-top: 0;
+            }
+            #zBody .surf .t {
+                font-size: 44px;
+            }
+            #zBody .surf ul {
+                font-size: 16px;
+            }
+            .print {
+                animation: printIn 0.3s steps(6, end) both;
+            }
+            @keyframes printIn {
+                from {
+                    opacity: 0;
+                    clip-path: inset(0 100% 0 0);
+                }
+                to {
+                    opacity: 1;
+                    clip-path: inset(0 0 0 0);
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .print {
+                    animation: none;
+                }
+            }
+
+            /* ---------- Wireframe look: no boxes, sections are separated by thin rules, like the Dec 2 mockup ---------- */
+            html[data-look="wireframe"] .panel {
+                padding: 0;
+            }
+            html[data-look="wireframe"] .panel::before,
+            html[data-look="wireframe"] .panel::after {
+                display: none;
+            }
+            html[data-look="wireframe"] h2 {
+                padding-top: 10px;
+                border-top: 1px solid var(--divider);
+            }
+            html[data-look="wireframe"] .ruler,
+            html[data-look="mission"] .ruler {
+                display: none;
+            }
+
+            /* ---------- Mission look: flat square panels, a status light on each title, a status line in the header ---------- */
+            html[data-look="mission"] .panel::before,
+            html[data-look="mission"] .panel::after {
+                clip-path: none;
+            }
+            html[data-look="mission"] .panel::after {
+                background: var(--card);
+            }
+            html[data-look="mission"] h2 {
+                padding-bottom: 8px;
+                border-bottom: 1px solid var(--divider);
+            }
+            html[data-look="mission"] h2::before {
+                content: "";
+                flex: none;
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: var(--live);
+            }
+            html[data-look="mission"] .panel.warn h2::before {
+                background: var(--warn);
+            }
+            html[data-look="mission"] #zBody h2::before {
+                display: none;
+            }
+            html[data-look="mission"] .mstat {
+                display: flex;
+                flex: 1;
+                align-items: center;
+                gap: 8px;
+                min-width: 0;
+                color: var(--live);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            html[data-look="mission"] .mstat::before {
+                content: "";
+                flex: none;
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+            html[data-look="mission"] .mstat.warn {
+                color: var(--warn);
+            }
+            html[data-look="mission"] .cell,
+            html[data-look="mission"] #zoom {
+                border-radius: 0;
+            }
+            /* Observatory buttons get the small cut corners */
+            html[data-look="observatory"] .btn {
+                clip-path: var(--cut-sm);
+            }
+
+            /* small screens: let it scroll instead of squeezing */
+            @media (max-width: 999px), (max-height: 599px) {
+                body {
+                    height: auto;
+                    min-height: 100vh;
+                    overflow: auto;
+                }
+                header {
+                    flex-wrap: wrap;
+                }
+                h1 {
+                    font-size: 18px;
+                    letter-spacing: 0.16em;
+                }
+                main {
+                    grid-template-columns: 1fr;
+                }
+                main #specPanel {
+                    grid-template-columns: 1fr;
+                }
+                main #specPanel #reads {
+                    grid-template-columns: 1fr 1fr;
+                    gap: 10px 20px;
+                    margin-top: 10px;
+                }
+                .viewer {
+                    flex: none;
+                    height: 440px;
+                }
+                #projPanel {
+                    flex: none;
+                    height: 260px;
+                }
+                /* narrow screens: pills show only their names, so they cover less of the gauntlet */
+                .pill {
+                    padding: 4px 10px;
+                }
+                .pill span {
+                    display: none;
+                }
+                .tag {
+                    width: 70%;
+                    white-space: normal;
+                    text-align: center;
+                }
+                .cells {
+                    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <h1>• Gauntlet Projector</h1>
+            <div class="ruler"></div>
+            <p class="mstat mono" id="mstat" role="status">All systems nominal</p>
+            <div class="seg" id="look" role="group" aria-label="Look">
+                <button type="button" data-look="wireframe">Wireframe</button
+                ><button type="button" data-look="observatory">Observatory</button
+                ><button type="button" data-look="mission">Mission</button>
+            </div>
+            <button class="btn" id="snd" type="button" aria-pressed="true">Sound<small>On</small></button>
+            <p class="mono">Model GP-01 · Concept estimates</p>
+        </header>
+
+        <main>
+            <div class="col">
+                <section class="panel zcell" id="specPanel" data-name="Specs">
+                    <div>
+                        <h2>
+                            Specs<span class="num" id="specNum"></span
+                            ><button class="btn icon zbtn" type="button" aria-label="Enlarge specs">⤢</button>
+                        </h2>
+                        <div class="seg" id="design" role="group" aria-label="Design">
+                            <button type="button" data-d="goal">Goal</button
+                            ><button type="button" data-d="real">Realistic</button>
+                        </div>
+                    </div>
+                    <div id="reads"></div>
+                    <dl class="kv only-big" id="specKv"></dl>
+                    <p class="eq only-big" id="specEq"></p>
+                </section>
+                <div class="viewer" id="viewer">
+                    <canvas
+                        id="fig"
+                        aria-label="Exploded wireframe of the plated gauntlet lying sideways, elbow on the left and fingertips on the right. The hand is one piece, and the wrist ring and forearm bands are pulled apart from it. It rolls slowly about the arm."
+                    ></canvas>
+                    <svg id="leads" aria-hidden="true"></svg>
+                    <div id="pills"></div>
+                    <button class="btn" id="spin" type="button" aria-pressed="true">Spin<small>On</small></button>
+                    <div class="kplate" id="kAlert" role="alert" hidden><i></i><b id="kAlertT"></b></div>
+                    <span class="tag mono">Exploded view · hand, wrist, forearm · elbow → fingertips · 12°/s</span>
+                </div>
+                <nav class="cells" id="cells" aria-label="Gestures"></nav>
+            </div>
+
+            <div class="col">
+                <section class="panel zcell" id="costPanel" data-name="Cost">
+                    <h2>
+                        Prototype cost<span class="num" id="costNum"></span
+                        ><button class="btn icon zbtn" type="button" aria-label="Enlarge cost">⤢</button>
+                    </h2>
+                    <div id="costBody"></div>
+                    <p class="note only-big" id="costNote"></p>
+                </section>
+                <section class="panel zcell" id="projPanel" data-name="Projected display">
+                    <h2>
+                        Projected<span class="num" id="projNum"></span
+                        ><button class="btn icon zbtn" type="button" aria-label="Enlarge projected display">⤢</button>
+                    </h2>
+                    <div class="screen" id="screen"></div>
+                    <p class="note only-big" id="projDesc"></p>
+                </section>
+                <p class="note" id="note"></p>
+            </div>
+        </main>
+
+        <div id="veil" hidden>
+            <section class="panel" id="zoom" role="dialog" aria-modal="true" aria-label="Enlarged panel">
+                <button class="btn icon" id="zClose" type="button" aria-label="Close">✕</button>
+                <div id="zBody"></div>
+            </section>
+        </div>
+
+        <script>
+            const $ = (id) => document.getElementById(id);
+            const TAU = Math.PI * 2;
+            const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+            /* ---------- the two designs ----------
+   goal = what the gauntlet should be. realistic = what parts sold today could build.
+   every number is an estimate. the realistic ones lean on these:
+   - brightness: laser-scanning pico projector modules put out about 30 lumens (MicroVision PicoP),
+     and eye-safe class 2 laser output tops out near 17 lumens
+   - power: a MEMS projector module draws up to about 5.5 W (Ultimems HD309D1 datasheet)
+   - gesture accuracy: graphene strain-sensor sleeves score above 90% on six arm gestures (Li et al., 2024)
+   the costs are rough guesses, not quotes */
+            const DESIGN = {
+                goal: {
+                    name: "Goal design",
+                    reads: [
+                        ["Weight, whole glove", "120", "g", 120 / 500],
+                        ["Projection brightness", "300", "lm", 300 / 300],
+                        ["Battery while projecting", "8", "h", 8 / 8],
+                        ["Gesture accuracy", "99", "%", 99 / 100],
+                    ],
+                    kv: [
+                        ["Shell", "graphene composite plates"],
+                        ["Thickness", "≈0.3 mm"],
+                        ["Sensors", "strain mesh in every joint"],
+                        ["Haptics", "10 points"],
+                        ["Battery", "flexible, inside the sleeve"],
+                    ],
+                    eq: "Battery time = battery energy ÷ power draw. A target of <b>8 h</b> at a <b>300 lm</b> output needs a battery and light source far beyond anything glove-sized today.",
+                    pills: [
+                        "strain mesh · 10 haptic points",
+                        "hinges with strain sensors",
+                        "≈300 lm projector in the plate",
+                        "motion sensor in the ring",
+                        "flexible battery under the bands",
+                    ],
+                    note: "Note: these are targets, not a build. No 300 lm light source or 8 h battery exists at glove size yet.",
+                    alert: "GOAL DESIGN · TARGETS, NOT BUILDABLE YET",
+                },
+                real: {
+                    name: "Realistic design",
+                    reads: [
+                        ["Weight, whole glove", "300", "g", 300 / 500],
+                        ["Projection brightness", "30", "lm", 30 / 300, "indoors only"],
+                        ["Battery while projecting", "2", "h", 2 / 8],
+                        ["Gesture accuracy", "90", "%", 90 / 100],
+                    ],
+                    kv: [
+                        ["Shell", "printed plates over graphene-coated knit"],
+                        ["Thickness", "≈1 mm"],
+                        ["Sensors", "5 graphene strain sensors + IMU"],
+                        ["Haptics", "5 fingertip buzz motors"],
+                        ["Battery", "≈10 Wh pack on the forearm"],
+                    ],
+                    eq: "Battery time = battery energy ÷ power draw = <b>10 Wh ÷ ≈5 W ≈ 2 h</b>. The projector takes most of the 5 W.",
+                    pills: [
+                        "5 strain sensors · buzz tips",
+                        "hinges over the knit · flex zone",
+                        "laser pico projector · ≈30 lm",
+                        "motion sensor (IMU) · 6 axis",
+                        "battery ≈10 Wh · controller",
+                    ],
+                    cost: [
+                        ["Laser pico projector", 150],
+                        ["Graphene-coated knit", 40],
+                        ["Strain sensors ×5", 30],
+                        ["IMU + microcontroller", 25],
+                        ["Battery, 10 Wh", 20],
+                        ["Plates, 3D printed", 15],
+                        ["Buzz motors ×5", 10],
+                    ],
+                    note: "Note: about 30 lm only reads indoors, and an eye-safe laser is limited to about 17 lm. The cost rows are rough guesses, not quotes.",
+                    alert: "",
+                },
+            };
+
+            /* ---------- gestures, and what each one shows ----------
+   part = the section that senses it, lit up on the gauntlet when the gesture is picked */
+            const GESTURES = [
+                {
+                    id: "G-01",
+                    name: "Open palm",
+                    does: "clock on palm",
+                    part: 0,
+                    glyph: '<path d="M10 30 V16 M14 30 V8 M18 30 V6 M22 30 V8 M26 30 V14 M8 22 L4 16"/><rect x="8" y="24" width="20" height="8" rx="3"/>',
+                    surf: "palm",
+                    html: '<div><div class="t">14:32</div><div class="s">2 messages · 18 °C</div></div>',
+                    desc: "Open the hand, palm up. The strain sensors read five straight fingers and the plate projects the home screen onto the palm.",
+                },
+                {
+                    id: "G-02",
+                    name: "Pinch",
+                    does: "select",
+                    part: 0,
+                    glyph: '<path d="M8 32 Q8 18 16 12 M16 12 L20 10 M26 32 Q26 20 21 13"/><circle cx="19" cy="11" r="2.5"/>',
+                    surf: "palm",
+                    html: '<ul><li>Messages</li><li class="sel">Calendar ▸</li><li>Weather</li></ul>',
+                    desc: "Touch thumb to index finger. The two finger sensors bend together and the highlighted item opens. A buzz in both fingertips confirms it.",
+                },
+                {
+                    id: "G-03",
+                    name: "Two-finger swipe",
+                    does: "next screen",
+                    part: 0,
+                    glyph: '<path d="M12 30 V12 M18 30 V10 M6 6 H28 M24 2 L28 6 L24 10"/><rect x="9" y="24" width="12" height="8" rx="3"/>',
+                    surf: "palm",
+                    html: '<div><div class="t">18 °C</div><div class="s">clear · ● ○ ○</div></div>',
+                    desc: "Two fingers out, flick sideways. The motion sensor reads the flick and the strain sensors confirm the two-finger shape, so the screen moves to the next page.",
+                },
+                {
+                    id: "G-04",
+                    name: "Wrist flip",
+                    does: "throw to wall",
+                    part: 3,
+                    glyph: '<path d="M8 22 A10 10 0 1 1 26 22 M26 22 L22 19 M26 22 L28 17"/><rect x="11" y="24" width="12" height="8" rx="3"/>',
+                    surf: "wall",
+                    html: '<div><div class="t">Wall mode</div><div class="s">≈40 cm wide at 50 cm</div></div>',
+                    desc: "Turn the wrist palm down and point. The wrist motion sensor reads the turn and the projector aims at the nearest wall or table instead of the palm.",
+                },
+                {
+                    id: "G-05",
+                    name: "Fist, hold 1 s",
+                    does: "projector off",
+                    part: 1,
+                    glyph: '<rect x="8" y="12" width="20" height="16" rx="5"/><path d="M8 18 H28 M8 23 H28 M14 12 V18 M20 12 V18"/>',
+                    surf: "off",
+                    html: '<div><div class="s">Projector off</div></div>',
+                    desc: "Close the hand and hold for one second. The knuckle hinge sensors read a full bend and the projector switches off to save the battery.",
+                },
+            ];
+
+            let design = "real",
+                gest = 0,
+                roll = 0.6,
+                spinning = !REDUCE,
+                last = 0,
+                READY = false;
+
+            /* ---------- wireframe geometry ----------
+   y runs along the arm, from the elbow end (-1.2) to the fingertips (2.0). the page draws it lying sideways.
+   the look is an original plated mechanical arm: overlapping bands, jointed fingers, hinged knuckles, a geared wrist ring */
+            // an elliptical ring at height y, optionally moved off-centre
+            function ering(y, rx, rz, n = 40, x0 = 0, z0 = 0) {
+                const p = [];
+                for (let i = 0; i <= n; i++) {
+                    const a = (i / n) * TAU;
+                    p.push([x0 + rx * Math.cos(a), y, z0 + rz * Math.sin(a)]);
+                }
+                return p;
+            }
+            // a tube through a list of [y, x-radius, z-radius] cross-sections, with lengthwise lines
+            function loft(prof, nLong = 12, x0 = 0, z0 = 0) {
+                const out = prof.map(([y, rx, rz]) => ering(y, rx, rz, 40, x0, z0));
+                for (let i = 0; i < nLong; i++) {
+                    const a = (i / nLong) * TAU;
+                    out.push(prof.map(([y, rx, rz]) => [x0 + rx * Math.cos(a), y, z0 + rz * Math.sin(a)]));
+                }
+                return out;
+            }
+            // overlapping bands: each band flares a little at its far end, and the next one starts tucked inside it
+            function bands(y0, y1, n, r0, r1, kz) {
+                const out = [],
+                    h = (y1 - y0) / n;
+                for (let i = 0; i < n; i++) {
+                    const r = r0 + ((r1 - r0) * i) / n,
+                        ya = y0 + i * h;
+                    out.push(
+                        ...loft(
+                            [
+                                [ya, r, r * kz],
+                                [ya + h * 0.85, r * 1.05, r * 1.05 * kz],
+                                [ya + h * 1.02, r * 1.06, r * 1.06 * kz],
+                            ],
+                            0
+                        )
+                    );
+                    // short seams on each band, shifted half a step band to band so the plates look staggered
+                    for (let k = 0; k < 6; k++) {
+                        const a = ((k + (i % 2) * 0.5) / 6) * TAU;
+                        out.push([
+                            [r * Math.cos(a), ya, r * kz * Math.sin(a)],
+                            [r * 1.05 * Math.cos(a), ya + h * 0.85, r * 1.05 * kz * Math.sin(a)],
+                        ]);
+                    }
+                }
+                return out;
+            }
+            // a finger in segments, with a small joint ring at the start of each one
+            function segFinger(x0, y0, x1, y1, r, nseg) {
+                const out = [],
+                    dx = (x1 - x0) / nseg,
+                    dy = (y1 - y0) / nseg,
+                    L = Math.hypot(dx, dy),
+                    ux = dx / L,
+                    uy = dy / L;
+                for (let s = 0; s < nseg; s++) {
+                    const rr = r * (1 - 0.12 * s), // each segment a little thinner toward the tip
+                        ax = x0 + dx * s,
+                        ay = y0 + dy * s;
+                    const pt = (t, a, rad) => [
+                        ax + dx * t - uy * rad * Math.cos(a),
+                        ay + dy * t + ux * rad * Math.cos(a),
+                        rad * Math.sin(a),
+                    ];
+                    for (const t of [0.12, 0.88])
+                        out.push(Array.from({ length: 17 }, (_, i) => pt(t, (i / 16) * TAU, rr)));
+                    for (let i = 0; i < 4; i++)
+                        out.push([pt(0.12, (i / 4) * TAU + 0.4, rr), pt(0.88, (i / 4) * TAU + 0.4, rr)]);
+                    out.push(Array.from({ length: 13 }, (_, i) => pt(0, (i / 12) * TAU, rr * 0.75)));
+                }
+                return out;
+            }
+            /* the five sections. ring = an outline the leader line attaches to, at the edge nearest its pill */
+            const PARTS = [
+                {
+                    id: "P-01",
+                    name: "Jointed fingers",
+                    ring: [1.6, 0.42, 0.1],
+                    lines: [
+                        ...segFinger(-0.27, 1.22, -0.29, 1.85, 0.07, 3),
+                        ...segFinger(-0.09, 1.22, -0.09, 2.0, 0.075, 3),
+                        ...segFinger(0.09, 1.22, 0.1, 1.95, 0.073, 3),
+                        ...segFinger(0.27, 1.22, 0.3, 1.75, 0.066, 3),
+                        ...segFinger(0.42, 0.95, 0.66, 1.4, 0.08, 2),
+                    ],
+                },
+                {
+                    id: "P-02",
+                    name: "Knuckle hinges",
+                    ring: [1.12, 0.44, 0.17],
+                    lines: [
+                        ...loft(
+                            [
+                                [1.06, 0.43, 0.15],
+                                [1.18, 0.43, 0.15],
+                            ],
+                            0
+                        ),
+                        // a hinge barrel over each finger
+                        ...[-0.27, -0.09, 0.09, 0.27].flatMap((x) =>
+                            loft(
+                                [
+                                    [1.09, 0.06, 0.06],
+                                    [1.17, 0.06, 0.06],
+                                ],
+                                4,
+                                x,
+                                0.15
+                            )
+                        ),
+                    ],
+                },
+                {
+                    id: "P-03",
+                    name: "Hand plates",
+                    ring: [0.84, 0.41, 0.19],
+                    lines: [
+                        ...bands(0.62, 1.04, 3, 0.37, 0.41, 0.46),
+                        // the projector lens on the back of the hand
+                        ...[0.05, 0.08].map((r) =>
+                            Array.from({ length: 25 }, (_, i) => [
+                                r * Math.cos((i / 24) * TAU),
+                                0.84 + r * Math.sin((i / 24) * TAU),
+                                0.2,
+                            ])
+                        ),
+                    ],
+                },
+                {
+                    id: "P-04",
+                    name: "Wrist ring",
+                    ring: [0.48, 0.34, 0.29],
+                    lines: [
+                        ...loft(
+                            [
+                                [0.38, 0.29, 0.25],
+                                [0.58, 0.29, 0.25],
+                            ],
+                            0
+                        ),
+                        // gear teeth all the way round
+                        ...Array.from({ length: 24 }, (_, i) => {
+                            const a = (i / 24) * TAU;
+                            return [
+                                [0.29 * Math.cos(a), 0.48, 0.25 * Math.sin(a)],
+                                [0.34 * Math.cos(a), 0.48, 0.29 * Math.sin(a)],
+                            ];
+                        }),
+                        ering(0.48, 0.34, 0.29, 48),
+                    ],
+                },
+                {
+                    id: "P-05",
+                    name: "Banded forearm",
+                    ring: [-0.4, 0.37, 0.3],
+                    lines: bands(-1.2, 0.36, 7, 0.4, 0.31, 0.8),
+                },
+            ];
+            const SIDE = [-1, 1, -1, 1, -1]; // which side each pill sits on: -1 above the arm, 1 below
+            const GAP = 0.32; // how far apart the sections are pulled
+            // how many gaps each section slides toward the fingertips. the hand stays in one piece (0 to 2 all move 2),
+            // the wrist ring moves 1 and the forearm stays put
+            const OFF = [2, 2, 2, 1, 0];
+            const TOP = 2.0 + GAP * 2,
+                BOTTOM = -1.2,
+                MID = (TOP + BOTTOM) / 2,
+                TILT = 0.45, // the arm leans toward the viewer a little
+                TURN = 0.38; // and turns a little away from flat-on, so the rings and gear teeth show as ellipses
+
+            /* ---------- drawing the gauntlet ---------- */
+            let COL = {};
+            function readColors() {
+                const cs = getComputedStyle(document.documentElement);
+                for (const k of ["wire", "live", "label", "bright"]) COL[k] = cs.getPropertyValue("--" + k).trim();
+            }
+            function size(c) {
+                const dpr = window.devicePixelRatio || 1,
+                    w = c.clientWidth,
+                    h = c.clientHeight;
+                if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+                    c.width = Math.round(w * dpr);
+                    c.height = Math.round(h * dpr);
+                }
+                return [w, h, dpr];
+            }
+            function draw() {
+                const cv = $("fig"),
+                    [w, h, dpr] = size(cv),
+                    c = cv.getContext("2d");
+                if (!w || !h) return;
+                c.setTransform(dpr, 0, 0, dpr, 0, 0);
+                c.clearRect(0, 0, w, h);
+                // fit the arm to the width, or to the height left between the two rows of pills
+                const S = Math.min((w - 40) / (TOP - BOTTOM), (h - 170) / 1.35),
+                    cx = w / 2,
+                    cy = h / 2 - 4;
+                const cR = Math.cos(roll),
+                    sR = Math.sin(roll),
+                    cT = Math.cos(TILT),
+                    sT = Math.sin(TILT),
+                    cU = Math.cos(TURN),
+                    sU = Math.sin(TURN);
+                // roll turns the arm about its own length, then the tilt leans it toward the viewer.
+                // the arm length goes across the screen and the hand width goes up and down
+                const proj = (q, k) => {
+                    const y = q[1] + OFF[k] * GAP - MID,
+                        x1 = q[0] * cR + q[2] * sR,
+                        z1 = -q[0] * sR + q[2] * cR,
+                        x2 = x1 * cT - z1 * sT,
+                        z2 = x1 * sT + z1 * cT,
+                        // the turn swings the fingertips toward the viewer and the elbow away
+                        ys = y * cU - z2 * sU,
+                        zs = y * sU + z2 * cU,
+                        p = 6 / (6 - zs); // simple perspective: nearer lines are drawn a little bigger
+                    // z2 (depth around the arm) is passed on for the fading, so the far end of the arm does not fade out
+                    return [cx + ys * S * p, cy + x2 * S * p, z2];
+                };
+                // the dotted centre axis
+                c.strokeStyle = COL.label;
+                c.globalAlpha = 0.5;
+                c.lineWidth = 1;
+                c.setLineDash([2, 5]);
+                const a0 = proj([0, -1.4, 0], 4),
+                    a1 = proj([0, 2.2, 0], 0);
+                c.beginPath();
+                c.moveTo(a0[0], a0[1]);
+                c.lineTo(a1[0], a1[1]);
+                c.stroke();
+                c.setLineDash([]);
+                c.lineCap = "round";
+                const lit = GESTURES[gest].part,
+                    anchors = [];
+                PARTS.forEach((pt, k) => {
+                    // the section that senses the picked gesture is drawn in the "picked" color, the rest a little dimmer
+                    c.strokeStyle = k === lit ? COL.live : COL.wire;
+                    const dim = k === lit ? 1 : 0.6;
+                    for (const ln of pt.lines) {
+                        let a = proj(ln[0], k);
+                        for (let i = 1; i < ln.length; i++) {
+                            const b = proj(ln[i], k);
+                            // lines at the back fade, so the shape reads in depth
+                            c.globalAlpha = dim * Math.max(0.18, Math.min(1, 0.4 + 0.6 * ((a[2] + b[2]) / 2 + 0.4)));
+                            c.beginPath();
+                            c.moveTo(a[0], a[1]);
+                            c.lineTo(b[0], b[1]);
+                            c.stroke();
+                            a = b;
+                        }
+                    }
+                    // the leader attaches to the point of this section's outline nearest its pill
+                    const ring = ering(...pt.ring, 32).map((q) => proj(q, k));
+                    anchors.push(ring.reduce((best, q) => (q[1] * SIDE[k] > best[1] * SIDE[k] ? q : best)));
+                });
+                c.globalAlpha = 1;
+                leaders(anchors, w, h);
+            }
+
+            /* ---------- pills on bent dashed leaders ---------- */
+            let PILLW = [],
+                TAGH = 20;
+            function buildPills() {
+                const d = DESIGN[design];
+                $("pills").innerHTML = PARTS.map(
+                    (p, k) =>
+                        '<div class="pill" id="pill' +
+                        k +
+                        '"><b>' +
+                        p.id +
+                        " " +
+                        p.name.toUpperCase() +
+                        "</b><span>" +
+                        d.pills[k] +
+                        "</span></div>"
+                ).join("");
+                $("leads").innerHTML = PARTS.map(() => "<g><polyline /><circle r='3' /></g>").join("");
+                PILLW = PARTS.map((_, k) => [$("pill" + k).offsetWidth, $("pill" + k).offsetHeight]);
+                TAGH = document.querySelector(".viewer .tag").offsetHeight;
+            }
+            function leaders(anchors, w, h) {
+                const groups = $("leads").children,
+                    lit = GESTURES[gest].part;
+                // pills sit in a row above and a row below the arm. each starts centred over its section,
+                // then a pass left to right and a pass right to left push them apart so none overlap or leave the stage
+                // on a narrow stage a row can run out of room, so it wraps onto a second line further from the arm
+                const xs = [],
+                    line = [],
+                    order = anchors.map((_, k) => k).sort((i, j) => anchors[i][0] - anchors[j][0]);
+                for (const s of [-1, 1]) {
+                    // a line takes pills until their widths plus 10 px gaps no longer fit across the stage
+                    const rows = [[]];
+                    let used = 0;
+                    for (const k of order.filter((k) => SIDE[k] === s)) {
+                        const pw = PILLW[k][0];
+                        if (rows.at(-1).length && used + pw > w - 4) {
+                            rows.push([]);
+                            used = 0;
+                        }
+                        used += pw + 10;
+                        line[k] = rows.length - 1;
+                        rows.at(-1).push(k);
+                    }
+                    for (const row of rows) {
+                        let edge = 2;
+                        for (const k of row) {
+                            xs[k] = Math.max(edge, anchors[k][0] - PILLW[k][0] / 2);
+                            edge = xs[k] + PILLW[k][0] + 10;
+                        }
+                        edge = w - 2;
+                        for (const k of row.reverse()) {
+                            xs[k] = Math.max(2, Math.min(xs[k], edge - PILLW[k][0]));
+                            edge = xs[k] - 10;
+                        }
+                    }
+                }
+                anchors.forEach((a, k) => {
+                    const [pw, ph] = PILLW[k],
+                        s = SIDE[k],
+                        px = xs[k],
+                        // the top row clears the alert plate, the bottom row the caption under the arm
+                        py = s < 0 ? 36 + line[k] * (ph + 6) : h - ph - TAGH - 8 - line[k] * (ph + 6),
+                        ey = s < 0 ? py + ph : py,
+                        ex = Math.max(px + 18, Math.min(px + pw - 18, a[0])),
+                        by = ey - s * 14; // the bend sits a little in front of the pill
+                    const p = $("pill" + k);
+                    p.style.transform = "translate(" + px.toFixed(1) + "px," + py.toFixed(1) + "px)";
+                    p.classList.toggle("on", k === lit);
+                    const g = groups[k];
+                    g.classList.toggle("on", k === lit);
+                    g.firstChild.setAttribute(
+                        "points",
+                        a[0].toFixed(1) +
+                            "," +
+                            a[1].toFixed(1) +
+                            " " +
+                            ex.toFixed(1) +
+                            "," +
+                            by.toFixed(1) +
+                            " " +
+                            ex.toFixed(1) +
+                            "," +
+                            ey.toFixed(1)
+                    );
+                    g.lastChild.setAttribute("cx", a[0].toFixed(1));
+                    g.lastChild.setAttribute("cy", a[1].toFixed(1));
+                });
+            }
+
+            /* ---------- panels ---------- */
+            function fillSpecs() {
+                const d = DESIGN[design];
+                for (const b of $("design").children) b.setAttribute("aria-pressed", String(b.dataset.d === design));
+                $("specNum").textContent = d.name;
+                $("reads").innerHTML = d.reads
+                    .map(
+                        ([t, v, u, f, warn]) =>
+                            '<div class="read' +
+                            (warn ? " warn" : "") +
+                            '"><div class="mono"><span>' +
+                            t +
+                            "</span><span>" +
+                            (warn || "") +
+                            "</span></div><b>≈ " +
+                            v +
+                            "<small>" +
+                            u +
+                            '</small></b><div class="meter"><i style="width:' +
+                            (Math.min(1, f) * 100).toFixed(0) +
+                            '%"></i></div></div>'
+                    )
+                    .join("");
+                $("specKv").innerHTML = d.kv.map(([k, v]) => "<dt>" + k + "</dt><dd>" + v + "</dd>").join("");
+                $("specEq").innerHTML = d.eq;
+                $("note").textContent = d.note;
+                $("specPanel").classList.toggle(
+                    "warn",
+                    d.reads.some((r) => r[4])
+                );
+                // cost: the realistic build has a parts list. the goal design has no price, because its parts are not for sale
+                if (d.cost) {
+                    const total = d.cost.reduce((s, r) => s + r[1], 0);
+                    $("costNum").textContent = "≈ $" + total;
+                    $("costBody").innerHTML =
+                        '<div class="big">≈ $' +
+                        total +
+                        '</div><dl class="kv">' +
+                        d.cost.map(([k, v]) => "<dt>" + k + "</dt><dd>$" + v + "</dd>").join("") +
+                        "</dl>";
+                    $("costNote").textContent =
+                        "One-off prototype, parts only. These are rough guesses, not quotes, and do not include labor.";
+                } else {
+                    $("costNum").textContent = "–";
+                    $("costBody").innerHTML =
+                        '<div class="big">No price</div><p class="note">The goal parts are not for sale yet, so there is nothing to price. The realistic build has a parts list.</p>';
+                    $("costNote").textContent = "";
+                }
+                // the alert plate and Mission's status line say when the page is showing targets instead of a build
+                $("kAlert").hidden = !d.alert;
+                $("kAlertT").textContent = d.alert;
+                // the realistic build has one warning (brightness), so the status line says that instead of "nominal"
+                $("mstat").textContent = d.alert
+                    ? "Goal design · targets, not buildable yet"
+                    : "Brightness readable indoors only";
+                $("mstat").classList.add("warn");
+                buildPills();
+            }
+            function fillProjection() {
+                const g = GESTURES[gest];
+                for (const b of $("cells").children) b.setAttribute("aria-pressed", String(+b.dataset.i === gest));
+                $("projNum").textContent = g.id + " " + g.name;
+                $("screen").innerHTML =
+                    '<div class="surf ' +
+                    g.surf +
+                    '">' +
+                    g.html +
+                    '</div><span class="lbl mono">' +
+                    (g.surf === "wall" ? "on a wall" : g.surf === "off" ? "nothing shown" : "on the palm") +
+                    " · example screen</span>";
+                $("projDesc").textContent = g.desc;
+            }
+
+            /* ---------- sound: the Scanner pack, synthesized, starts after the first click (a browser rule) ---------- */
+            let AC = null,
+                AOUT = null,
+                SOUND = true;
+            try {
+                SOUND = localStorage.getItem("gp-sound") !== "off";
+            } catch (e) {}
+            function wake() {
+                try {
+                    if (!AC) {
+                        const C = window.AudioContext || window.webkitAudioContext;
+                        if (!C) return;
+                        AC = new C();
+                        AOUT = AC.createGain();
+                        AOUT.gain.value = 0.25;
+                        AOUT.connect(AC.destination);
+                    }
+                    if (AC.state === "suspended") AC.resume();
+                } catch (e) {}
+            }
+            ["pointerdown", "keydown"].forEach((k) => addEventListener(k, wake, { capture: true, passive: true }));
+            function tone(f, dur, o) {
+                o = o || {};
+                if (!AC || AC.state !== "running" || !SOUND) return;
+                const t = AC.currentTime + (o.at || 0),
+                    g = AC.createGain(),
+                    os = AC.createOscillator();
+                os.type = o.type || "sine";
+                os.frequency.setValueAtTime(f, t);
+                if (o.f2) os.frequency.exponentialRampToValueAtTime(o.f2, t + dur);
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.exponentialRampToValueAtTime(o.vol || 0.2, t + Math.min(o.att || 0.012, dur / 3));
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                // lp softens a buzzy wave by cutting everything above that frequency
+                if (o.lp) {
+                    const fl = AC.createBiquadFilter();
+                    fl.type = "lowpass";
+                    fl.frequency.value = o.lp;
+                    os.connect(fl);
+                    fl.connect(g);
+                } else os.connect(g);
+                g.connect(AOUT);
+                os.start(t);
+                os.stop(t + dur + 0.02);
+            }
+            /* a short burst of filtered static, the "snap" on the front of each click */
+            function noise(dur, freq, vol, at) {
+                if (!AC || AC.state !== "running" || !SOUND) return;
+                const t = AC.currentTime + (at || 0),
+                    n = Math.max(1, Math.floor(AC.sampleRate * dur)),
+                    buf = AC.createBuffer(1, n, AC.sampleRate),
+                    d = buf.getChannelData(0);
+                for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+                const src = AC.createBufferSource(),
+                    fl = AC.createBiquadFilter(),
+                    g = AC.createGain();
+                src.buffer = buf;
+                fl.type = "highpass";
+                fl.frequency.value = freq;
+                g.gain.setValueAtTime(vol, t);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                src.connect(fl);
+                fl.connect(g);
+                g.connect(AOUT);
+                src.start(t);
+            }
+            /* every sound is one "laser": a very short sawtooth diving in pitch, with a tiny burst of static so it snaps.
+   arguments are (start delay s, from Hz, to Hz, length s, volume) */
+            function laser(at, from, to, dur, vol) {
+                tone(from, dur || 0.04, { type: "sawtooth", f2: to, vol: vol || 0.04, att: 0.002, lp: 5200, at });
+                noise(0.008, 4500, (vol || 0.04) * 0.5, at);
+            }
+            const SFX = {
+                // a panel lifts out: a quiet rising whine, then two clicks
+                open() {
+                    tone(500, 0.14, { f2: 1800, vol: 0.025, att: 0.1 });
+                    laser(0.14, 3000, 1000, 0.035, 0.045);
+                    laser(0.2, 3400, 1200, 0.03, 0.035);
+                },
+                // let go: one click, then the whine winds down
+                close() {
+                    laser(0, 3200, 1000, 0.035, 0.04);
+                    tone(1800, 0.12, { f2: 420, vol: 0.022, at: 0.04 });
+                },
+                // text printing in: an even stream of tiny clicks, every fourth one a little brighter
+                print(n, start) {
+                    const k = Math.min(28, Math.max(10, n || 14));
+                    for (let i = 0; i < k; i++) {
+                        const hi = i % 4 === 0,
+                            f = (hi ? 3000 : 2300) + Math.random() * 300;
+                        laser(start + i * 0.022, f, f * 0.5, 0.012, hi ? 0.026 : 0.018);
+                    }
+                },
+                // picking a gesture, a design or a look
+                tap() {
+                    laser(0, 2600, 900, 0.04, 0.045);
+                },
+            };
+            /* text prints in, line by line, with the printing sound */
+            function printIn(root, sel, start) {
+                const els = [...root.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
+                if (!REDUCE)
+                    els.forEach((e, k) => {
+                        e.classList.remove("print");
+                        void e.offsetWidth;
+                        e.classList.add("print");
+                        e.style.animationDelay = start + 35 * k + "ms";
+                    });
+                SFX.print(els.length * 2, start / 1000);
+            }
+            addEventListener("animationend", (e) => {
+                if (e.target.classList && e.target.classList.contains("print")) {
+                    e.target.classList.remove("print");
+                    e.target.style.animationDelay = "";
+                }
+            });
+
+            /* ---------- zoom: a panel lifts out of its place, grows into the middle, and its text prints in ---------- */
+            const flip = (a, b) =>
+                `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})`;
+            let ZFROM = null,
+                ZKIDS = [];
+            function openZoom(cell) {
+                if (ZFROM) return;
+                ZFROM = cell;
+                ZKIDS = [...cell.childNodes];
+                const v = $("veil"),
+                    z = $("zoom"),
+                    body = $("zBody");
+                ZKIDS.forEach((n) => body.append(n));
+                z.setAttribute("aria-label", cell.dataset.name);
+                v.hidden = false;
+                cell.style.visibility = "hidden";
+                SFX.open();
+                printIn(body, "h2, .read, .big, dt, dd, p, .surf", 170);
+                if (!REDUCE && z.animate) {
+                    const a = cell.getBoundingClientRect(),
+                        b = z.getBoundingClientRect();
+                    z.animate(
+                        [
+                            { transformOrigin: "0 0", transform: flip(a, b), opacity: 0.55 },
+                            { transformOrigin: "0 0", transform: "none", opacity: 1 },
+                        ],
+                        { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" }
+                    );
+                }
+                $("zClose").focus();
+            }
+            function closeZoom() {
+                if (!ZFROM) return;
+                const cell = ZFROM,
+                    v = $("veil"),
+                    z = $("zoom");
+                ZFROM = null;
+                SFX.close();
+                const done = () => {
+                    ZKIDS.forEach((n) => cell.append(n));
+                    v.hidden = true;
+                    cell.style.visibility = "";
+                    const b = cell.querySelector(".zbtn");
+                    if (b) b.focus();
+                };
+                if (!REDUCE && z.animate) {
+                    const a = cell.getBoundingClientRect(),
+                        b = z.getBoundingClientRect();
+                    z.animate(
+                        [
+                            { transformOrigin: "0 0", transform: "none", opacity: 1 },
+                            { transformOrigin: "0 0", transform: flip(a, b), opacity: 0.4 },
+                        ],
+                        { duration: 260, easing: "cubic-bezier(.4,0,.6,1)" }
+                    ).onfinish = done;
+                } else done();
+            }
+            for (const cell of document.querySelectorAll(".zcell"))
+                cell.addEventListener("click", (e) => {
+                    if (ZFROM) return;
+                    // buttons inside the panel do their own job, except the ⤢ button
+                    if (e.target.closest("button") && !e.target.closest(".zbtn")) return;
+                    openZoom(cell);
+                });
+            $("zClose").addEventListener("click", closeZoom);
+            $("veil").addEventListener("click", (e) => {
+                if (e.target === $("veil")) closeZoom();
+            });
+            addEventListener("keydown", (e) => {
+                if (e.key === "Escape") closeZoom();
+            });
+
+            /* ---------- switches and pickers ---------- */
+            /* a switch button: the label never changes, the small word after it says whether it's on.
+   that way "Spin" can't be misread as the state when it's really the action */
+            function setSwitch(id, label, on) {
+                const b = $(id),
+                    word = document.createElement("small");
+                word.textContent = on ? "On" : "Off";
+                b.replaceChildren(label, word);
+                b.setAttribute("aria-pressed", String(on));
+            }
+            function setSound(on) {
+                SOUND = on;
+                setSwitch("snd", "Sound", on);
+                try {
+                    localStorage.setItem("gp-sound", on ? "on" : "off");
+                } catch (e) {}
+            }
+            function setLook(name) {
+                document.documentElement.setAttribute("data-look", name);
+                for (const b of $("look").children) b.setAttribute("aria-pressed", String(b.dataset.look === name));
+                try {
+                    localStorage.setItem("gp-look", name);
+                } catch (e) {}
+                readColors();
+                if (READY) buildPills(); // pill sizes can change with the look
+            }
+            $("snd").addEventListener("click", () => {
+                setSound(!SOUND);
+                SFX.tap();
+            });
+            $("spin").addEventListener("click", () => {
+                spinning = !spinning;
+                setSwitch("spin", "Spin", spinning);
+                SFX.tap();
+            });
+            $("look").addEventListener("click", (e) => {
+                const b = e.target.closest("button");
+                if (!b) return;
+                SFX.tap();
+                setLook(b.dataset.look);
+            });
+            $("design").addEventListener("click", (e) => {
+                const b = e.target.closest("button");
+                if (!b || b.dataset.d === design) return;
+                design = b.dataset.d;
+                SFX.tap();
+                fillSpecs();
+                printIn(document, "#specPanel .read, #costPanel .big, #costPanel dt, #costPanel dd, #note", 40);
+            });
+            $("cells").innerHTML = GESTURES.map(
+                (g, i) =>
+                    '<button class="cell" type="button" data-i="' +
+                    i +
+                    '" aria-pressed="false"><svg viewBox="0 0 34 34" aria-hidden="true">' +
+                    g.glyph +
+                    '</svg><span><span class="id">' +
+                    g.id +
+                    '</span><span class="nm">' +
+                    g.name +
+                    " · " +
+                    g.does +
+                    "</span></span></button>"
+            ).join("");
+            $("cells").addEventListener("click", (e) => {
+                const b = e.target.closest(".cell");
+                if (!b) return;
+                gest = +b.dataset.i;
+                SFX.tap();
+                fillProjection();
+                printIn(document, "#projPanel .surf, #projNum", 40);
+            });
+
+            /* ---------- start ---------- */
+            function frame(t) {
+                const dt = last ? Math.min(t - last, 60) : 0;
+                last = t;
+                // 12 degrees per second, rolling about the arm
+                if (spinning) roll += ((12 * Math.PI) / 180) * (dt / 1000);
+                draw();
+                requestAnimationFrame(frame);
+            }
+            setLook(document.documentElement.getAttribute("data-look"));
+            setSound(SOUND);
+            setSwitch("spin", "Spin", spinning);
+            fillSpecs();
+            fillProjection();
+            document.fonts.ready.then(buildPills);
+            addEventListener("resize", buildPills);
+            READY = true;
+            requestAnimationFrame(frame);
+        </script>
+    </body>
+</html>
