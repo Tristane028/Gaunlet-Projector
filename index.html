@@ -105,7 +105,7 @@
                 height: 100vh;
                 overflow: hidden;
                 display: grid;
-                grid-template-rows: auto minmax(0, 1fr) auto;
+                grid-template-rows: auto minmax(0, 1fr);
                 grid-template-columns: minmax(0, 1fr);
                 gap: 12px;
                 font: 500 var(--fs-body) / 1.45 var(--mono);
@@ -221,12 +221,37 @@
                 outline-offset: -3px;
             }
 
-            /* ---------- the three columns ---------- */
+            /* ---------- two columns: a wide stage for the arm, a narrow stack on the right ---------- */
             main {
                 display: grid;
-                grid-template-columns: minmax(250px, 0.8fr) minmax(440px, 2fr) minmax(250px, 0.8fr);
-                gap: 22px;
+                grid-template-columns: minmax(0, 1fr) 280px;
+                gap: 24px;
                 min-height: 0;
+            }
+            main > .col:last-child {
+                padding-bottom: 16px;
+            }
+            /* specs as one strip above the arm: title and design switch on the left, four readings across.
+   the zoom moves these children out of main, so there they fall back to the normal stacked layout */
+            main #specPanel {
+                display: grid;
+                grid-template-columns: 230px minmax(0, 1fr);
+                gap: 0 24px;
+                align-items: center;
+                padding: 10px 14px;
+            }
+            main #specPanel h2 {
+                margin-bottom: 8px;
+            }
+            main #specPanel #reads {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 0 20px;
+                align-items: end; /* labels can wrap to two lines, so line the numbers up instead */
+            }
+            main #specPanel .read {
+                padding: 0;
+                border-top: 0;
             }
             .col {
                 display: flex;
@@ -490,7 +515,8 @@
                 color: var(--bright);
             }
             .surf.palm {
-                width: min(70%, 150px);
+                /* sized by the space left above the caption, so a short panel shrinks the palm instead of overlapping */
+                height: min(158px, calc(100% - 44px));
                 aspect-ratio: 1 / 1.05;
                 border-radius: 46% 46% 40% 40%;
             }
@@ -590,9 +616,6 @@
                 display: block;
                 color: var(--label);
                 font-size: 11px;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
 
             /* ---------- zoom: a panel lifts out, grows into the middle, and its text prints in ---------- */
@@ -664,7 +687,7 @@
                 font-size: 15px;
             }
             #zBody .surf.palm {
-                width: 240px;
+                height: 250px;
             }
             #zBody .surf.wall {
                 width: 60%;
@@ -795,9 +818,17 @@
                 main {
                     grid-template-columns: 1fr;
                 }
+                main #specPanel {
+                    grid-template-columns: 1fr;
+                }
+                main #specPanel #reads {
+                    grid-template-columns: 1fr 1fr;
+                    gap: 10px 20px;
+                    margin-top: 10px;
+                }
                 .viewer {
                     flex: none;
-                    height: 560px;
+                    height: 440px;
                 }
                 #projPanel {
                     flex: none;
@@ -838,33 +869,32 @@
         <main>
             <div class="col">
                 <section class="panel zcell" id="specPanel" data-name="Specs">
-                    <h2>
-                        Specs<span class="num" id="specNum"></span
-                        ><button class="btn icon zbtn" type="button" aria-label="Enlarge specs">⤢</button>
-                    </h2>
-                    <div class="seg" id="design" role="group" aria-label="Design">
-                        <button type="button" data-d="goal">Goal</button
-                        ><button type="button" data-d="real">Realistic</button>
+                    <div>
+                        <h2>
+                            Specs<span class="num" id="specNum"></span
+                            ><button class="btn icon zbtn" type="button" aria-label="Enlarge specs">⤢</button>
+                        </h2>
+                        <div class="seg" id="design" role="group" aria-label="Design">
+                            <button type="button" data-d="goal">Goal</button
+                            ><button type="button" data-d="real">Realistic</button>
+                        </div>
                     </div>
-                    <div id="reads" style="margin-top: 10px"></div>
+                    <div id="reads"></div>
                     <dl class="kv only-big" id="specKv"></dl>
                     <p class="eq only-big" id="specEq"></p>
                 </section>
-                <p class="note" id="note"></p>
-            </div>
-
-            <div class="col">
                 <div class="viewer" id="viewer">
                     <canvas
                         id="fig"
-                        aria-label="Exploded wireframe of the gauntlet, five sections from the fingertips to three quarters up the forearm, turning slowly."
+                        aria-label="Exploded wireframe of the plated gauntlet lying sideways, elbow on the left and fingertips on the right. The hand is one piece, and the wrist ring and forearm bands are pulled apart from it. It rolls slowly about the arm."
                     ></canvas>
                     <svg id="leads" aria-hidden="true"></svg>
                     <div id="pills"></div>
                     <button class="btn" id="spin" type="button" aria-pressed="true">Spin<small>On</small></button>
                     <div class="kplate" id="kAlert" role="alert" hidden><i></i><b id="kAlertT"></b></div>
-                    <span class="tag mono">Exploded view · 5 sections · fingertips to ¾ forearm · 12°/s</span>
+                    <span class="tag mono">Exploded view · hand, wrist, forearm · elbow → fingertips · 12°/s</span>
                 </div>
+                <nav class="cells" id="cells" aria-label="Gestures"></nav>
             </div>
 
             <div class="col">
@@ -884,10 +914,9 @@
                     <div class="screen" id="screen"></div>
                     <p class="note only-big" id="projDesc"></p>
                 </section>
+                <p class="note" id="note"></p>
             </div>
         </main>
-
-        <nav class="cells" id="cells" aria-label="Gestures"></nav>
 
         <div id="veil" hidden>
             <section class="panel" id="zoom" role="dialog" aria-modal="true" aria-label="Enlarged panel">
@@ -919,7 +948,7 @@
                         ["Gesture accuracy", "99", "%", 99 / 100],
                     ],
                     kv: [
-                        ["Shell", "graphene weave, one piece"],
+                        ["Shell", "graphene composite plates"],
                         ["Thickness", "≈0.3 mm"],
                         ["Sensors", "strain mesh in every joint"],
                         ["Haptics", "10 points"],
@@ -928,12 +957,12 @@
                     eq: "Battery time = battery energy ÷ power draw. A target of <b>8 h</b> at a <b>300 lm</b> output needs a battery and light source far beyond anything glove-sized today.",
                     pills: [
                         "strain mesh · 10 haptic points",
-                        "graphene weave · no seams",
+                        "hinges with strain sensors",
                         "≈300 lm projector in the plate",
-                        "motion sensor woven in",
-                        "flexible battery in the sleeve",
+                        "motion sensor in the ring",
+                        "flexible battery under the bands",
                     ],
-                    note: "Note: these are targets, not a build. No graphene weave or 300 lm light source exists at glove size yet.",
+                    note: "Note: these are targets, not a build. No 300 lm light source or 8 h battery exists at glove size yet.",
                     alert: "GOAL DESIGN · TARGETS, NOT BUILDABLE YET",
                 },
                 real: {
@@ -945,7 +974,7 @@
                         ["Gesture accuracy", "90", "%", 90 / 100],
                     ],
                     kv: [
-                        ["Shell", "graphene-coated nylon knit"],
+                        ["Shell", "printed plates over graphene-coated knit"],
                         ["Thickness", "≈1 mm"],
                         ["Sensors", "5 graphene strain sensors + IMU"],
                         ["Haptics", "5 fingertip buzz motors"],
@@ -954,7 +983,7 @@
                     eq: "Battery time = battery energy ÷ power draw = <b>10 Wh ÷ ≈5 W ≈ 2 h</b>. The projector takes most of the 5 W.",
                     pills: [
                         "5 strain sensors · buzz tips",
-                        "flex zone · knit gussets",
+                        "hinges over the knit · flex zone",
                         "laser pico projector · ≈30 lm",
                         "motion sensor (IMU) · 6 axis",
                         "battery ≈10 Wh · controller",
@@ -965,7 +994,7 @@
                         ["Strain sensors ×5", 30],
                         ["IMU + microcontroller", 25],
                         ["Battery, 10 Wh", 20],
-                        ["Housing, 3D printed", 15],
+                        ["Plates, 3D printed", 15],
                         ["Buzz motors ×5", 10],
                     ],
                     note: "Note: about 30 lm only reads indoors, and an eye-safe laser is limited to about 17 lm. The cost rows are rough guesses, not quotes.",
@@ -1024,18 +1053,20 @@
                     glyph: '<rect x="8" y="12" width="20" height="16" rx="5"/><path d="M8 18 H28 M8 23 H28 M14 12 V18 M20 12 V18"/>',
                     surf: "off",
                     html: '<div><div class="s">Projector off</div></div>',
-                    desc: "Close the hand and hold for one second. The knuckle band reads a full bend and the projector switches off to save the battery.",
+                    desc: "Close the hand and hold for one second. The knuckle hinge sensors read a full bend and the projector switches off to save the battery.",
                 },
             ];
 
             let design = "real",
                 gest = 0,
-                yaw = 0.5,
+                roll = 0.6,
                 spinning = !REDUCE,
                 last = 0,
                 READY = false;
 
-            /* ---------- wireframe geometry (y is up, fingertips at the top) ---------- */
+            /* ---------- wireframe geometry ----------
+   y runs along the arm, from the elbow end (-1.2) to the fingertips (2.0). the page draws it lying sideways.
+   the look is an original plated mechanical arm: overlapping bands, jointed fingers, hinged knuckles, a geared wrist ring */
             // an elliptical ring at height y, optionally moved off-centre
             function ering(y, rx, rz, n = 40, x0 = 0, z0 = 0) {
                 const p = [];
@@ -1054,64 +1085,107 @@
                 }
                 return out;
             }
-            // a finger: a small tube from one point to another, narrowing a little toward the tip
-            function finger(x0, y0, x1, y1, r) {
+            // overlapping bands: each band flares a little at its far end, and the next one starts tucked inside it
+            function bands(y0, y1, n, r0, r1, kz) {
                 const out = [],
-                    dx = x1 - x0,
-                    dy = y1 - y0,
+                    h = (y1 - y0) / n;
+                for (let i = 0; i < n; i++) {
+                    const r = r0 + ((r1 - r0) * i) / n,
+                        ya = y0 + i * h;
+                    out.push(
+                        ...loft(
+                            [
+                                [ya, r, r * kz],
+                                [ya + h * 0.85, r * 1.05, r * 1.05 * kz],
+                                [ya + h * 1.02, r * 1.06, r * 1.06 * kz],
+                            ],
+                            0
+                        )
+                    );
+                    // short seams on each band, shifted half a step band to band so the plates look staggered
+                    for (let k = 0; k < 6; k++) {
+                        const a = ((k + (i % 2) * 0.5) / 6) * TAU;
+                        out.push([
+                            [r * Math.cos(a), ya, r * kz * Math.sin(a)],
+                            [r * 1.05 * Math.cos(a), ya + h * 0.85, r * 1.05 * kz * Math.sin(a)],
+                        ]);
+                    }
+                }
+                return out;
+            }
+            // a finger in segments, with a small joint ring at the start of each one
+            function segFinger(x0, y0, x1, y1, r, nseg) {
+                const out = [],
+                    dx = (x1 - x0) / nseg,
+                    dy = (y1 - y0) / nseg,
                     L = Math.hypot(dx, dy),
                     ux = dx / L,
                     uy = dy / L;
-                const pt = (t, a) => {
-                    const rr = r * (1 - 0.25 * t);
-                    return [x0 + dx * t - uy * rr * Math.cos(a), y0 + dy * t + ux * rr * Math.cos(a), rr * Math.sin(a)];
-                };
-                for (let k = 0; k <= 4; k++) out.push(Array.from({ length: 21 }, (_, i) => pt(k / 4, (i / 20) * TAU)));
-                for (let i = 0; i < 6; i++) out.push(Array.from({ length: 5 }, (_, k) => pt(k / 4, (i / 6) * TAU)));
+                for (let s = 0; s < nseg; s++) {
+                    const rr = r * (1 - 0.12 * s), // each segment a little thinner toward the tip
+                        ax = x0 + dx * s,
+                        ay = y0 + dy * s;
+                    const pt = (t, a, rad) => [
+                        ax + dx * t - uy * rad * Math.cos(a),
+                        ay + dy * t + ux * rad * Math.cos(a),
+                        rad * Math.sin(a),
+                    ];
+                    for (const t of [0.12, 0.88])
+                        out.push(Array.from({ length: 17 }, (_, i) => pt(t, (i / 16) * TAU, rr)));
+                    for (let i = 0; i < 4; i++)
+                        out.push([pt(0.12, (i / 4) * TAU + 0.4, rr), pt(0.88, (i / 4) * TAU + 0.4, rr)]);
+                    out.push(Array.from({ length: 13 }, (_, i) => pt(0, (i / 12) * TAU, rr * 0.75)));
+                }
                 return out;
             }
             /* the five sections. ring = an outline the leader line attaches to, at the edge nearest its pill */
             const PARTS = [
                 {
                     id: "P-01",
-                    name: "Finger sleeves",
+                    name: "Jointed fingers",
                     ring: [1.6, 0.42, 0.1],
                     lines: [
-                        ...finger(-0.27, 1.2, -0.29, 1.85, 0.075),
-                        ...finger(-0.09, 1.2, -0.09, 2.0, 0.08),
-                        ...finger(0.09, 1.2, 0.1, 1.95, 0.078),
-                        ...finger(0.27, 1.2, 0.3, 1.75, 0.07),
-                        ...finger(0.4, 0.95, 0.66, 1.4, 0.085),
+                        ...segFinger(-0.27, 1.22, -0.29, 1.85, 0.07, 3),
+                        ...segFinger(-0.09, 1.22, -0.09, 2.0, 0.075, 3),
+                        ...segFinger(0.09, 1.22, 0.1, 1.95, 0.073, 3),
+                        ...segFinger(0.27, 1.22, 0.3, 1.75, 0.066, 3),
+                        ...segFinger(0.42, 0.95, 0.66, 1.4, 0.08, 2),
                     ],
                 },
                 {
                     id: "P-02",
-                    name: "Knuckle band",
-                    ring: [1.12, 0.44, 0.18],
-                    lines: loft(
-                        [
-                            [1.05, 0.43, 0.17],
-                            [1.12, 0.44, 0.18],
-                            [1.2, 0.42, 0.16],
-                        ],
-                        14
-                    ),
-                },
-                {
-                    id: "P-03",
-                    name: "Back-of-hand plate",
-                    ring: [0.84, 0.41, 0.19],
+                    name: "Knuckle hinges",
+                    ring: [1.12, 0.44, 0.17],
                     lines: [
                         ...loft(
                             [
-                                [0.6, 0.36, 0.2],
-                                [0.8, 0.41, 0.19],
-                                [1.05, 0.42, 0.17],
+                                [1.06, 0.43, 0.15],
+                                [1.18, 0.43, 0.15],
                             ],
-                            14
+                            0
                         ),
-                        // the projector lens, three rings on the back of the hand
-                        ...[0.05, 0.08, 0.11].map((r) =>
+                        // a hinge barrel over each finger
+                        ...[-0.27, -0.09, 0.09, 0.27].flatMap((x) =>
+                            loft(
+                                [
+                                    [1.09, 0.06, 0.06],
+                                    [1.17, 0.06, 0.06],
+                                ],
+                                4,
+                                x,
+                                0.15
+                            )
+                        ),
+                    ],
+                },
+                {
+                    id: "P-03",
+                    name: "Hand plates",
+                    ring: [0.84, 0.41, 0.19],
+                    lines: [
+                        ...bands(0.62, 1.04, 3, 0.37, 0.41, 0.46),
+                        // the projector lens on the back of the hand
+                        ...[0.05, 0.08].map((r) =>
                             Array.from({ length: 25 }, (_, i) => [
                                 r * Math.cos((i / 24) * TAU),
                                 0.84 + r * Math.sin((i / 24) * TAU),
@@ -1122,52 +1196,44 @@
                 },
                 {
                     id: "P-04",
-                    name: "Wrist joint",
-                    ring: [0.48, 0.31, 0.23],
-                    lines: loft(
-                        [
-                            [0.36, 0.31, 0.23],
-                            [0.42, 0.33, 0.25],
-                            [0.48, 0.31, 0.23],
-                            [0.54, 0.33, 0.25],
-                            [0.6, 0.32, 0.22],
-                        ],
-                        10
-                    ),
-                },
-                {
-                    id: "P-05",
-                    name: "Forearm sleeve",
-                    ring: [-0.4, 0.37, 0.29],
+                    name: "Wrist ring",
+                    ring: [0.48, 0.34, 0.29],
                     lines: [
                         ...loft(
                             [
-                                [-1.2, 0.41, 0.33],
-                                [-0.8, 0.4, 0.32],
-                                [-0.4, 0.37, 0.29],
-                                [0.0, 0.33, 0.26],
-                                [0.36, 0.31, 0.23],
+                                [0.38, 0.29, 0.25],
+                                [0.58, 0.29, 0.25],
                             ],
-                            12
+                            0
                         ),
-                        // battery and controller pod on the inner forearm
-                        ...loft(
-                            [
-                                [-0.9, 0.16, 0.06],
-                                [-0.3, 0.16, 0.06],
-                            ],
-                            6,
-                            0,
-                            -0.31
-                        ),
+                        // gear teeth all the way round
+                        ...Array.from({ length: 24 }, (_, i) => {
+                            const a = (i / 24) * TAU;
+                            return [
+                                [0.29 * Math.cos(a), 0.48, 0.25 * Math.sin(a)],
+                                [0.34 * Math.cos(a), 0.48, 0.29 * Math.sin(a)],
+                            ];
+                        }),
+                        ering(0.48, 0.34, 0.29, 48),
                     ],
                 },
+                {
+                    id: "P-05",
+                    name: "Banded forearm",
+                    ring: [-0.4, 0.37, 0.3],
+                    lines: bands(-1.2, 0.36, 7, 0.4, 0.31, 0.8),
+                },
             ];
-            const SIDE = [1, -1, -1, 1, -1]; // which side each pill sits on: 1 right, -1 left
+            const SIDE = [-1, 1, -1, 1, -1]; // which side each pill sits on: -1 above the arm, 1 below
             const GAP = 0.32; // how far apart the sections are pulled
-            const TOP = 2.0 + GAP * 4,
+            // how many gaps each section slides toward the fingertips. the hand stays in one piece (0 to 2 all move 2),
+            // the wrist ring moves 1 and the forearm stays put
+            const OFF = [2, 2, 2, 1, 0];
+            const TOP = 2.0 + GAP * 2,
                 BOTTOM = -1.2,
-                MID = (TOP + BOTTOM) / 2;
+                MID = (TOP + BOTTOM) / 2,
+                TILT = 0.45, // the arm leans toward the viewer a little
+                TURN = 0.38; // and turns a little away from flat-on, so the rings and gear teeth show as ellipses
 
             /* ---------- drawing the gauntlet ---------- */
             let COL = {};
@@ -1192,23 +1258,30 @@
                 if (!w || !h) return;
                 c.setTransform(dpr, 0, 0, dpr, 0, 0);
                 c.clearRect(0, 0, w, h);
-                const S = (h - 80) / (TOP - BOTTOM),
+                // fit the arm to the width, or to the height left between the two rows of pills
+                const S = Math.min((w - 40) / (TOP - BOTTOM), (h - 170) / 1.35),
                     cx = w / 2,
-                    cy = h / 2 + 4,
-                    pitch = 0.32;
-                const cY = Math.cos(yaw),
-                    sY = Math.sin(yaw),
-                    cP = Math.cos(pitch),
-                    sP = Math.sin(pitch);
-                // section k slides up by (4 - k) gaps, so the fingertips move furthest
+                    cy = h / 2 - 4;
+                const cR = Math.cos(roll),
+                    sR = Math.sin(roll),
+                    cT = Math.cos(TILT),
+                    sT = Math.sin(TILT),
+                    cU = Math.cos(TURN),
+                    sU = Math.sin(TURN);
+                // roll turns the arm about its own length, then the tilt leans it toward the viewer.
+                // the arm length goes across the screen and the hand width goes up and down
                 const proj = (q, k) => {
-                    const y = q[1] + (PARTS.length - 1 - k) * GAP - MID,
-                        x1 = q[0] * cY + q[2] * sY,
-                        z1 = -q[0] * sY + q[2] * cY,
-                        y2 = y * cP - z1 * sP,
-                        z2 = y * sP + z1 * cP,
-                        p = 6 / (6 - z2); // simple perspective: nearer lines are drawn a little bigger
-                    return [cx + x1 * S * p, cy - y2 * S * p, z2];
+                    const y = q[1] + OFF[k] * GAP - MID,
+                        x1 = q[0] * cR + q[2] * sR,
+                        z1 = -q[0] * sR + q[2] * cR,
+                        x2 = x1 * cT - z1 * sT,
+                        z2 = x1 * sT + z1 * cT,
+                        // the turn swings the fingertips toward the viewer and the elbow away
+                        ys = y * cU - z2 * sU,
+                        zs = y * sU + z2 * cU,
+                        p = 6 / (6 - zs); // simple perspective: nearer lines are drawn a little bigger
+                    // z2 (depth around the arm) is passed on for the fading, so the far end of the arm does not fade out
+                    return [cx + ys * S * p, cy + x2 * S * p, z2];
                 };
                 // the dotted centre axis
                 c.strokeStyle = COL.label;
@@ -1244,14 +1317,15 @@
                     }
                     // the leader attaches to the point of this section's outline nearest its pill
                     const ring = ering(...pt.ring, 32).map((q) => proj(q, k));
-                    anchors.push(ring.reduce((best, q) => (q[0] * SIDE[k] > best[0] * SIDE[k] ? q : best)));
+                    anchors.push(ring.reduce((best, q) => (q[1] * SIDE[k] > best[1] * SIDE[k] ? q : best)));
                 });
                 c.globalAlpha = 1;
                 leaders(anchors, w, h);
             }
 
             /* ---------- pills on bent dashed leaders ---------- */
-            let PILLW = [];
+            let PILLW = [],
+                TAGH = 20;
             function buildPills() {
                 const d = DESIGN[design];
                 $("pills").innerHTML = PARTS.map(
@@ -1268,29 +1342,53 @@
                 ).join("");
                 $("leads").innerHTML = PARTS.map(() => "<g><polyline /><circle r='3' /></g>").join("");
                 PILLW = PARTS.map((_, k) => [$("pill" + k).offsetWidth, $("pill" + k).offsetHeight]);
+                TAGH = document.querySelector(".viewer .tag").offsetHeight;
             }
             function leaders(anchors, w, h) {
                 const groups = $("leads").children,
                     lit = GESTURES[gest].part;
-                // pill heights follow their sections, then get pushed apart so none overlap
-                const ys = anchors.map((a, k) => a[1] - PILLW[k][1] / 2);
-                for (const s of [1, -1]) {
-                    let prev = -1e9;
-                    anchors.forEach((a, k) => {
-                        if (SIDE[k] !== s) return;
-                        ys[k] = Math.max(ys[k], prev + 8, 36);
-                        ys[k] = Math.min(ys[k], h - PILLW[k][1] - 26);
-                        prev = ys[k] + PILLW[k][1];
-                    });
+                // pills sit in a row above and a row below the arm. each starts centred over its section,
+                // then a pass left to right and a pass right to left push them apart so none overlap or leave the stage
+                // on a narrow stage a row can run out of room, so it wraps onto a second line further from the arm
+                const xs = [],
+                    line = [],
+                    order = anchors.map((_, k) => k).sort((i, j) => anchors[i][0] - anchors[j][0]);
+                for (const s of [-1, 1]) {
+                    // a line takes pills until their widths plus 10 px gaps no longer fit across the stage
+                    const rows = [[]];
+                    let used = 0;
+                    for (const k of order.filter((k) => SIDE[k] === s)) {
+                        const pw = PILLW[k][0];
+                        if (rows.at(-1).length && used + pw > w - 4) {
+                            rows.push([]);
+                            used = 0;
+                        }
+                        used += pw + 10;
+                        line[k] = rows.length - 1;
+                        rows.at(-1).push(k);
+                    }
+                    for (const row of rows) {
+                        let edge = 2;
+                        for (const k of row) {
+                            xs[k] = Math.max(edge, anchors[k][0] - PILLW[k][0] / 2);
+                            edge = xs[k] + PILLW[k][0] + 10;
+                        }
+                        edge = w - 2;
+                        for (const k of row.reverse()) {
+                            xs[k] = Math.max(2, Math.min(xs[k], edge - PILLW[k][0]));
+                            edge = xs[k] - 10;
+                        }
+                    }
                 }
                 anchors.forEach((a, k) => {
                     const [pw, ph] = PILLW[k],
                         s = SIDE[k],
-                        px = s > 0 ? w - pw - 2 : 2,
-                        py = ys[k],
-                        ex = s > 0 ? px : px + pw,
-                        ey = py + ph / 2,
-                        bx = ex - s * 26; // the bend sits a little in front of the pill
+                        px = xs[k],
+                        // the top row clears the alert plate, the bottom row the caption under the arm
+                        py = s < 0 ? 36 + line[k] * (ph + 6) : h - ph - TAGH - 8 - line[k] * (ph + 6),
+                        ey = s < 0 ? py + ph : py,
+                        ex = Math.max(px + 18, Math.min(px + pw - 18, a[0])),
+                        by = ey - s * 14; // the bend sits a little in front of the pill
                     const p = $("pill" + k);
                     p.style.transform = "translate(" + px.toFixed(1) + "px," + py.toFixed(1) + "px)";
                     p.classList.toggle("on", k === lit);
@@ -1302,9 +1400,9 @@
                             "," +
                             a[1].toFixed(1) +
                             " " +
-                            bx.toFixed(1) +
+                            ex.toFixed(1) +
                             "," +
-                            ey.toFixed(1) +
+                            by.toFixed(1) +
                             " " +
                             ex.toFixed(1) +
                             "," +
@@ -1653,8 +1751,8 @@
             function frame(t) {
                 const dt = last ? Math.min(t - last, 60) : 0;
                 last = t;
-                // 12 degrees per second
-                if (spinning) yaw += ((12 * Math.PI) / 180) * (dt / 1000);
+                // 12 degrees per second, rolling about the arm
+                if (spinning) roll += ((12 * Math.PI) / 180) * (dt / 1000);
                 draw();
                 requestAnimationFrame(frame);
             }

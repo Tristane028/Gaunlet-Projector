@@ -2,15 +2,19 @@
 
 ## Brief
 
-- **Goal**: show a skintight, graphene-composite gauntlet (fingertips to about 3/4 up the forearm, smooth panels,
-  no claws) that works as a projector: certain hand motions bring up different displays. Shown as a blueprint
+- **Goal**: show a graphene-composite gauntlet (fingertips to about 3/4 up the forearm, no claws), worn over a real
+  hand and arm, that works as a projector: certain hand motions bring up different displays. Shown as a blueprint
   with honest numbers.
 - **Audience**: non-experts, who should get it from the exploded view and the gesture cards, and engineers or
   professors, who should be able to check the specs and read the code.
-- **Showpiece**: the exploded wireframe gauntlet in the middle, split by section along the arm (finger sleeves,
-  knuckle band, back-of-hand plate, wrist joint, forearm sleeve), turning at 12°/s with pills on dashed leaders.
+- **Showpiece**: the exploded wireframe gauntlet lying sideways (elbow left, fingertips right), rolling about the
+  arm at 12°/s with pills above and below on dashed leaders. Its look is an original plated mechanical arm:
+  overlapping forearm bands, jointed fingers, knuckle hinges and a geared wrist ring. It takes general ideas from
+  movie prosthetic arms but copies no character's design, emblem or name. The hand (fingers, knuckle hinges, hand
+  plates) is drawn in one piece, and the wrist ring and forearm are pulled apart from it.
 - **Design direction**: the "Technical Wireframe" layout from the Dec 2, 2026 FUI Template Scout report, in the
-  Kestrel Kinematics page structure (layout A, with the projected preview from layout B as a zoomable panel).
+  Kestrel Kinematics page structure, in layout H3: a wide stage with a specs strip above the arm and the gesture
+  cards below it, and a narrow right column for cost, the projected display (zoomable) and the note.
   Three looks with the same layout: Wireframe (grayscale, default), Observatory and Mission.
 - **Data and claims**: two designs. "Goal" is targets only. "Realistic" is what parts sold today could build.
   Sources for the realistic numbers:
